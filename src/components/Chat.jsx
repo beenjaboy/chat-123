@@ -1,11 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, MessageSquare, User, Shield, Wrench, Briefcase } from 'lucide-react';
+import { Send, MessageSquare, User, Shield, Wrench, Briefcase, ArrowLeft } from 'lucide-react';
 import { chatService } from '../services/chatService';
 import '../styles/Chat.css';
+
+
 
 const Chat = ({ modoFlotante = false }) => {
   const usuarioStorage = JSON.parse(localStorage.getItem('usuario'));
   const [usuarioValido, setUsuarioValido] = useState(usuarioStorage);
+  const [vistaMobileChat, setVistaMobileChat] = useState(false);
 
   const [contactos, setContactos] = useState([]);
   const [contactoActivo, setContactoActivo] = useState(null);
@@ -14,11 +17,11 @@ const Chat = ({ modoFlotante = false }) => {
   const [errorBackend, setErrorBackend] = useState('');
   const finChatRef = useRef(null);
 
-  // 1. Cargar usuarios reales de la BD y verificar que el usuario actual exista ahí
+  
   useEffect(() => {
     const inicializarChat = async () => {
       try {
-        // Traemos TODOS los usuarios de la BD sin filtrar primero
+       
         const todosLosUsuarios = await chatService.obtenerContactos({ id: -1 });
         
         if (!Array.isArray(todosLosUsuarios) || todosLosUsuarios.length === 0) {
@@ -26,20 +29,26 @@ const Chat = ({ modoFlotante = false }) => {
           return;
         }
 
-        // Buscamos si el usuario del localStorage realmente existe en MySQL
+        
         let yo = todosLosUsuarios.find(u => u.id === usuarioStorage?.id);
 
-        // Si el ID del localStorage (ej: 14) fue borrado de la BD, usamos el primer usuario de ese mismo rol en la BD
+        
         if (!yo) {
           yo = todosLosUsuarios.find(u => u.rol === usuarioStorage?.rol) || todosLosUsuarios.at(0);
           setUsuarioValido(yo);
         }
 
-        // Filtramos la lista de contactos sacándome a mí mismo
+       
+        
         const otrosUsuarios = todosLosUsuarios.filter(u => u.id !== yo.id);
         const filtrados = yo.rol === 'Cliente'
-          ? otrosUsuarios.filter(c => c.rol === 'Administrador' || c.rol === 'Supervisor')
+          ? otrosUsuarios.filter(c => 
+              c.rol === 'Administrador' || 
+              c.rol === 'Supervisor' || 
+              c.rol === 'Operario'
+            )
           : otrosUsuarios;
+
 
         setContactos(filtrados);
         if (filtrados.length > 0 && !contactoActivo) {
@@ -53,7 +62,6 @@ const Chat = ({ modoFlotante = false }) => {
     inicializarChat();
   }, []);
 
-  // 2. Cargar conversación real desde MySQL
   useEffect(() => {
     if (!usuarioValido?.id || !contactoActivo?.id) return;
 
@@ -79,7 +87,7 @@ const Chat = ({ modoFlotante = false }) => {
         if (!activo) return;
         const msgError = err.response?.data?.message || err.response?.data || "No se pudo cargar la conversación.";
         setErrorBackend(typeof msgError === 'string' ? msgError : "Error 400 al consultar el chat.");
-        // Frenamos el intervalo para no spamear la consola si hay error
+        
         if (intervalo) clearInterval(intervalo);
       }
     };
@@ -145,8 +153,24 @@ const Chat = ({ modoFlotante = false }) => {
     }
   };
 
-  return (
-    <div className={`af-chat-wrapper ${modoFlotante ? 'flotante' : 'pantalla-completa'}`}>
+      return (
+    <div 
+      className={`af-chat-wrapper ${modoFlotante ? 'flotante' : 'pantalla-completa'} ${vistaMobileChat ? 'chat-abierto-mobile' : ''}`}
+      style={
+        modoFlotante 
+          ? { width: '650px', maxWidth: '92vw', height: '480px', textAlign: 'left' } 
+          : { 
+              width: '100%', 
+              minWidth: 'calc(100vw - 150px)', 
+              maxWidth: '100%', 
+              height: 'calc(100vh - 60px)', 
+              margin: 0, 
+              textAlign: 'left' 
+            }
+      }
+    >
+
+
       <aside className="af-chat-sidebar">
         <div className="af-chat-sidebar-header">
           <div>
@@ -162,17 +186,24 @@ const Chat = ({ modoFlotante = false }) => {
             <div
               key={c.id}
               className={`af-contacto-card ${contactoActivo?.id === c.id ? 'activo' : ''}`}
-              onClick={() => setContactoActivo(c)}
+              onClick={() => {
+                  setContactoActivo(c);
+                  setVistaMobileChat(true);
+                }}
+
             >
               <div className="af-contacto-avatar">
                 {c.nombre?.charAt(0).toUpperCase()}
               </div>
-              <div className="af-contacto-datos">
+                            <div className="af-contacto-datos">
                 <strong>{c.nombre} {c.apellido || ''}</strong>
-                <span className={`af-rol-pill ${(c.rol || '').toLowerCase()}`}>
-                  {obtenerIconoRol(c.rol)} {c.rol}
-                </span>
+                {usuarioValido?.rol !== 'Cliente' && (
+                  <span className={`af-rol-pill ${(c.rol || '').toLowerCase()}`}>
+                    {obtenerIconoRol(c.rol)} {c.rol}
+                  </span>
+                )}
               </div>
+
             </div>
           ))}
         </div>
@@ -182,15 +213,24 @@ const Chat = ({ modoFlotante = false }) => {
         {contactoActivo ? (
           <>
             <header className="af-chat-header">
-              <div className="af-contacto-avatar grande">
-                {contactoActivo.nombre?.charAt(0).toUpperCase()}
-              </div>
-              <div>
+            <button 
+                type="button"
+                className="af-btn-volver-mobile" 
+                onClick={() => setVistaMobileChat(false)}
+              >
+                <ArrowLeft size={20} />
+              </button>
+              
+
+                            <div>
                 <h4>{contactoActivo.nombre} {contactoActivo.apellido || ''}</h4>
-                <span className={`af-rol-pill ${(contactoActivo.rol || '').toLowerCase()}`}>
-                  {contactoActivo.rol}
-                </span>
+                {usuarioValido?.rol !== 'Cliente' && (
+                  <span className={`af-rol-pill ${(contactoActivo.rol || '').toLowerCase()}`}>
+                    {contactoActivo.rol}
+                  </span>
+                )}
               </div>
+
             </header>
 
             {errorBackend && (
@@ -232,14 +272,43 @@ const Chat = ({ modoFlotante = false }) => {
               <div ref={finChatRef} />
             </div>
 
-            <form className="af-chat-form" onSubmit={manejarEnvio}>
+                        <form 
+              className="af-chat-form" 
+              onSubmit={manejarEnvio}
+              style={{ 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: '12px', 
+                padding: '16px 24px', 
+                width: '100%', 
+                boxSizing: 'border-box' 
+              }}
+            >
               <input
                 type="text"
                 placeholder={`Escribir mensaje a ${contactoActivo.nombre}...`}
                 value={nuevoMensaje}
                 onChange={(e) => setNuevoMensaje(e.target.value)}
+                style={{ 
+                  flex: 1, 
+                  width: '100%', 
+                  maxWidth: 'none', 
+                  padding: '14px 18px', 
+                  fontSize: '15px',
+                  borderRadius: '10px',
+                  border: '1.5px solid #cbd5e1',
+                  margin: 0
+                }}
               />
-              <button type="submit">
+              <button 
+                type="submit"
+                style={{ 
+                  width: 'auto', 
+                  flexShrink: 0, 
+                  padding: '14px 24px', 
+                  fontSize: '15px' 
+                }}
+              >
                 <Send size={18} />
                 <span>Enviar</span>
               </button>

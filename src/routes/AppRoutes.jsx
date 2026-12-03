@@ -80,11 +80,13 @@ const LayoutPrivado = ({ opcionesMenu, children }) => {
   return (
     <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#F4F6F8' }}>
       <Sidebar opcionesMenu={opcionesMenu} />
-      <main
+            <main
         style={{
           flexGrow: 1,
+          width: '100%',
+          maxWidth: '100%',
           marginLeft: '80px',
-          padding: '30px 40px',
+          padding: '24px 32px',
           backgroundColor: '#F4F6F8',
           minHeight: '100vh',
           boxSizing: 'border-box',
@@ -93,6 +95,7 @@ const LayoutPrivado = ({ opcionesMenu, children }) => {
       >
         {children}
       </main>
+
 
       {/* Burbuja flotante disponible para los 4 roles */}
       <div style={{ position: 'fixed', bottom: '20px', right: '20px', zIndex: 1000 }}>
